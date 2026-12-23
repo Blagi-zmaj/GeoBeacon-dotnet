@@ -1,0 +1,3 @@
+docs/mentor/*
+.env
+.env.*

@@ -1,0 +1,36 @@
+services:
+  db:
+    build: .
+    restart: always
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the project .env file}
+      POSTGRES_DB: ${POSTGRES_DB:-geobeaconDB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./docker/incidents-schema.sql:/usr/local/share/geobeacon/incidents-schema.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          export PGPASSWORD="$$POSTGRES_PASSWORD";
+          psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -c 'SELECT 1 FROM public.incidents LIMIT 1' >/dev/null
+          && psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$${POSTGRES_DB}_test" -v ON_ERROR_STOP=1 -c 'SELECT 1 FROM public.incidents LIMIT 1' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+  pgadmin:
+    image: dpage/pgadmin4
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@ecowatch.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in the project .env file}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-8080}:80"
+volumes:
+  db-data:
